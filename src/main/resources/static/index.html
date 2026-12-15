@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowPilot · 工作流实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#19243a;font:15px/1.6 system-ui}
+header{background:#16223a;color:white;padding:17px 6%;font-size:20px;font-weight:700}
+small{font:13px system-ui;color:#8291ab;margin-left:12px}main{max-width:1200px;margin:auto;padding:32px 4%}
+h1{font-size:26px;margin:0}p{color:#62718b}section{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+article{background:white;padding:22px;border:1px solid #dee5ef;border-radius:14px;min-width:0}
+nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:8px;flex-wrap:wrap}
+button,select{border:none;color:#254578;background:#edf2fa;padding:10px 14px;border-radius:7px;cursor:pointer}
+#go{background:#365cda;color:white}button:disabled{opacity:.5}
+textarea,pre{font:14px/1.7 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{width:100%;height:440px;background:#18263e;color:#deebff;border:0;padding:16px;border-radius:9px}
+details{border-top:1px solid #e5ebf2;padding:12px 0}summary{cursor:pointer;font-weight:600}
+pre{background:#f3f7fc;padding:14px;border-radius:6px}span{color:#00745f} .bad{color:#be452f}
+@media(max-width:780px){section{grid-template-columns:1fr}textarea{height:320px}}
+</style>
+<header>FlowPilot <small>本地工作台 / v0.1</small></header>
+<main><h1>工作流实验室</h1><p>用两份模拟资讯生成技术简报。试着把 pick 的筛选词从 Java 改成 Redis，再运行一次。</p>
+<section><article><nav><b>节点定义</b><div><button id="reset">恢复示例</button> <button id="go">▶ 运行工作流</button></div></nav>
+<textarea aria-label="节点 JSON" spellcheck="false" id="editor"></textarea>
+<p>needs 填入上游节点 ID。支持 INPUT、DISTINCT、FILTER、REPORT 和 AI。</p></article>
+<article><nav><b>执行记录</b><select aria-label="历史运行" id="history"></select></nav>
+<div id="result">运行后可展开各节点查看输出。</div></article></section></main>
+<script>
+const el=id=>document.getElementById(id), editor=el('editor'), box=el('result'), list=el('history')
+let runs=[]
+function show(run){
+ box.replaceChildren()
+ run.steps.forEach((s,i)=>{
+  const d=document.createElement('details'), t=document.createElement('summary'), p=document.createElement('pre'), status=document.createElement('span')
+  status.textContent=s.status+'  ·  ';status.className=s.status==='OK'?'':'bad'
+  t.append(status,s.id+'   '+s.millis+' ms');p.textContent=s.output||'（空）'
+  d.open=i===run.steps.length-1||s.status==='FAILED';d.append(t,p);box.append(d)
+ })
+}
+function refresh(){
+ list.replaceChildren(...runs.map((r,i)=>new Option(new Date(r.started).toLocaleTimeString()+' / '+r.id.slice(0,6),i)))
+ if(runs.length)show(runs[0])
+}
+list.onchange=()=>show(runs[list.value])
+async function demo(){editor.value=await (await fetch('/demo.json')).text()}
+el('reset').onclick=demo
+el('go').onclick=async()=>{
+ el('go').disabled=true
+ try{
+  const body=JSON.stringify(JSON.parse(editor.value))
+  box.textContent='工作流执行中…'
+  const response=await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json'},body})
+  const r=await response.json()
+  if(!response.ok)throw Error(r.message|| (response.status===429?'任务繁忙，请稍后重试':'请检查节点类型和字段'))
+  runs=[r,...runs].slice(0,20);refresh()
+ }catch(e){box.textContent=e.message}finally{el('go').disabled=false}
+}
+demo();fetch('/api/runs').then(r=>r.json()).then(data=>{runs=data;refresh()})
+</script></html>

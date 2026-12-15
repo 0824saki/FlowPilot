@@ -1,0 +1,7 @@
+[
+  {"id":"feedA","type":"INPUT","needs":[],"text":"Java 线程池实践\nRedis 缓存设计"},
+  {"id":"feedB","type":"INPUT","needs":[],"text":"Java 线程池实践\nJava 虚拟线程入门"},
+  {"id":"merge","type":"DISTINCT","needs":["feedA","feedB"],"text":""},
+  {"id":"pick","type":"FILTER","needs":["merge"],"text":"Java"},
+  {"id":"digest","type":"REPORT","needs":["pick"],"text":"Java 技术简报"}
+]
